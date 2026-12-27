@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أغانيّ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c2255c">
+<style>
+:root{color-scheme:light;--bg:#fff3f0;--card:#fff;--text:#2b1421;--main:#c2255c;--on:#fff}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#231019;--card:#371b29;--text:#ffeef3;--main:#ff8fb1;--on:#2b1421}}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px}
+label,button{display:block;width:100%;box-sizing:border-box;border:0;border-radius:14px;padding:14px;margin-bottom:8px;font:inherit;cursor:pointer}
+label{background:var(--main);color:var(--on);text-align:center}
+button{background:var(--card);color:var(--text);text-align:start;overflow-wrap:anywhere}
+button[aria-current=true]{outline:3px solid var(--main)}
+audio{width:100%;margin:8px 0 16px}
+</style>
+</head>
+<body>
+<main>
+<h1>🎵 أغانيّ</h1>
+<label>اختر أغاني من هاتفك<input id="pick" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple style="display:block;width:100%;margin-top:8px"></label>
+<audio id="player" controls></audio>
+<p id="msg" role="status"></p>
+<div id="list"></div>
+</main>
+<script>
+let buttons=[],current=0,urls=[];
+player.onerror=()=>{msg.textContent="تعذّر تشغيل هذا الملف، جرّب ملف MP3"};
+function play(i){
+ msg.textContent="";
+ current=i;player.src=urls[i];player.play().catch(()=>{msg.textContent="اضغط زر التشغيل ▶ في المشغّل"});
+ buttons.forEach((b,n)=>b.setAttribute("aria-current",n===i));
+}
+pick.onchange=()=>{
+ if(!pick.files.length)return;
+ urls.forEach(u=>URL.revokeObjectURL(u));
+ const files=[...pick.files];
+ urls=files.map(f=>URL.createObjectURL(f));
+ buttons=files.map((f,i)=>{const b=document.createElement("button");b.textContent=f.name.replace(/\.[^.]+$/,"");b.onclick=()=>play(i);return b});
+ list.replaceChildren(...buttons);play(0);
+};
+player.onended=()=>{if(urls.length)play((current+1)%urls.length)};
+if("mediaSession" in navigator){
+ const ms=navigator.mediaSession;
+ const step=d=>{if(urls.length)play((current+d+urls.length)%urls.length)};
+ ms.setActionHandler("play",()=>player.play());
+ ms.setActionHandler("pause",()=>player.pause());
+ ms.setActionHandler("nexttrack",()=>step(1));
+ ms.setActionHandler("previoustrack",()=>step(-1));
+ player.addEventListener("play",()=>{ms.metadata=new MediaMetadata({title:buttons[current]?.textContent||"أغانيّ",artwork:[{src:"icon-512.png",sizes:"512x512",type:"image/png"}]})});
+}
+</script>
+</body>
+</html>
