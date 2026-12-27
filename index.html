@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>أغانيّ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c2255c">
 <style>
 :root{color-scheme:light;--bg:#fff3f0;--card:#fff;--text:#2b1421;--main:#c2255c;--on:#fff}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#231019;--card:#371b29;--text:#ffeef3;--main:#ff8fb1;--on:#2b1421}}
@@ -32,15 +34,38 @@ function play(i){
  current=i;player.src=urls[i];player.play().catch(()=>{msg.textContent="اضغط زر التشغيل ▶ في المشغّل"});
  buttons.forEach((b,n)=>b.setAttribute("aria-current",n===i));
 }
-pick.onchange=()=>{
- if(!pick.files.length)return;
+function show(files){
  urls.forEach(u=>URL.revokeObjectURL(u));
- const files=[...pick.files];
  urls=files.map(f=>URL.createObjectURL(f));
  buttons=files.map((f,i)=>{const b=document.createElement("button");b.textContent=f.name.replace(/\.[^.]+$/,"");b.onclick=()=>play(i);return b});
- list.replaceChildren(...buttons);play(0);
+ list.replaceChildren(...buttons);
+}
+function store(mode,run){
+ return new Promise((ok,no)=>{
+  const open=indexedDB.open("songs",1);
+  open.onupgradeneeded=()=>open.result.createObjectStore("s");
+  open.onerror=()=>no(open.error);
+  open.onsuccess=()=>{const t=open.result.transaction("s",mode),r=run(t.objectStore("s"));t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error)};
+ });
+}
+pick.onchange=async()=>{
+ const files=[...pick.files];
+ if(!files.length)return;
+ show(files);play(0);
+ try{await store("readwrite",s=>s.put(files,"list"))}catch(e){msg.textContent="تعذّر حفظ الأغاني، ربما المساحة غير كافية"}
 };
+store("readonly",s=>s.get("list")).then(f=>{if(f&&!urls.length){show(f);player.src=urls[0]}}).catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 player.onended=()=>{if(urls.length)play((current+1)%urls.length)};
+if("mediaSession" in navigator){
+ const ms=navigator.mediaSession;
+ const step=d=>{if(urls.length)play((current+d+urls.length)%urls.length)};
+ ms.setActionHandler("play",()=>player.play());
+ ms.setActionHandler("pause",()=>player.pause());
+ ms.setActionHandler("nexttrack",()=>step(1));
+ ms.setActionHandler("previoustrack",()=>step(-1));
+ player.addEventListener("play",()=>{ms.metadata=new MediaMetadata({title:buttons[current]?.textContent||"أغانيّ",artwork:[{src:"icon-512.png",sizes:"512x512",type:"image/png"}]})});
+}
 </script>
 </body>
 </html>
